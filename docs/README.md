@@ -53,7 +53,6 @@ number, the more recent (and usually the more currently-accurate) the doc.
 - [46-quiz-runner-duplication-refactor.md](46-quiz-runner-duplication-refactor.md) — first dedup pass
 - [47-word-sentence-audio-plan.md](47-word-sentence-audio-plan.md) — pronunciation audio
 - [48-quiz-pre-start-progressive-reveal-plan.md](48-quiz-pre-start-progressive-reveal-plan.md) — progressive reveal
-- [49-migration-advisory-lock-fix.md](49-migration-advisory-lock-fix.md) — a specific incident + fix
 - [57-saved-words-plan.md](57-saved-words-plan.md) — bookmarking individual words, drillable via
   the existing quiz runners (v1 built; multi-list/onboarding/auto-hide still plan-only, see its
   **Later** section)
@@ -93,3 +92,9 @@ the doc itself hasn't been touched since.
 
 `docs/hold/` — superseded plans and abandoned drafts, kept for historical reference. Nothing
 active depends on anything in there.
+
+- [hold/49-migration-advisory-lock-fix.md](hold/49-migration-advisory-lock-fix.md) — moved here
+  once the P1002 advisory-lock incident it documents was fully resolved (docs/35's Preview-only
+  migration gating plus clearing the stuck session); nothing outside `docs/` cites it, unlike
+  35-49's contemporaries (36-39/46-48/57), which stay live because real code comments and
+  `README.md`/`CONTRIBUTING.md` point at them by path.
