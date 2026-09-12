@@ -33,7 +33,7 @@ No `transition: all` anywhere in scope.
 
 ## Layout
 
-**Medium — the landing page's vocabulary preview table overflows its own container on every
+**Medium — ✅ Fixed. The landing page's vocabulary preview table overflows its own container on every
 viewport, including desktop and ultra-wide, cutting off the English column.**
 [page.tsx:177-178](../src/app/page.tsx) wraps the preview table in `max-w-md` (448px);
 `VocabTableGroup`'s default `constrainWidth = true` applies `min-w-lg` (512px) to the table, which
@@ -41,6 +41,7 @@ can never fit. **Verified live** at 390px, 1440px, and 2560px: "thank you" rende
 and "teacher" is fully cut off, even with 2000px+ of empty page on either side at 2560px. This is
 the one piece of concrete content a first-time, logged-out visitor sees to evaluate the product.
 **Fix:** pass `constrainWidth={false}` for this call site, or widen the wrapper to `max-w-lg`.
+**Fixed** in `8dcfb32` — widened the wrapper to `max-w-lg`.
 
 Checked clean otherwise: responsive coverage verified live at mobile/laptop/ultra-wide for all four
 pages — content stays in a centered fixed-width column at 2560px (matching docs/08's ~1100px spec)
@@ -50,9 +51,10 @@ deliberate tradeoff (`VocabTable.tsx:35-40` cites docs/24 directly) — not a ne
 
 ## Content
 
-**Medium — no `<title>` reflects context.** Merged into docs/61's Merged finding 1.
+**Medium — ✅ Fixed. No `<title>` reflects context.** Merged into docs/61's Merged finding 1 — see
+docs/61 for the fix commits.
 
-**Medium — no `a:visited` color override, so previously-visited card/link headings render in the
+**Medium — ✅ Fixed. No `a:visited` color override, so previously-visited card/link headings render in the
 browser's default visited-link color instead of `--foreground`, breaking the ink/paper/seal
 palette.** No `a:visited` rule exists anywhere in `globals.css` (Tailwind's Preflight `a { color:
 inherit }` doesn't cover the `:visited` cascade bucket — a well-known CSS gotcha). **Verified
@@ -62,30 +64,36 @@ screenshots with byte-identical markup — the only variable was visit history. 
 to `hsk/[level]/page.tsx:41-55`'s chapter cards and `QuizLinkCard.tsx:16-31`. Also a direct
 violation of docs/60's "Hue consistency" and docs/10's "no color without a reason" rule — not
 restated as a separate Design finding. **Fix:** `a:visited { color: inherit; }` in `globals.css`.
+**Fixed** in `23de7d5` — `a:visited { color: inherit; }` added to `globals.css`.
 
-**Low — "Last played" score isn't in `tabular-nums`, unlike every other score/percentage in
+**Low — ✅ Fixed. "Last played" score isn't in `tabular-nums`, unlike every other score/percentage in
 scope.** [page.tsx:224-229](../src/app/page.tsx), contrast `LeaderboardTable.tsx:44,51`. **Fix:**
 add `tabular-nums`.
+**Fixed** in `8dcfb32`.
 
-**Low — mixed straight and curly apostrophes/quotes on the same landing page.**
+**Low — ✅ Fixed. Mixed straight and curly apostrophes/quotes on the same landing page.**
 [page.tsx:34](../src/app/page.tsx) and `:66` use straight `'`/`"`, while `:147` and `:174` on the
 same page use `&rsquo;`. **Fix:** make them consistent (curly).
+**Fixed** in `8dcfb32` — made consistent (curly).
 
-**Low — heading-hierarchy inconsistency between sibling cards in the same grid.** Each chapter card
+**Low — ✅ Fixed. Heading-hierarchy inconsistency between sibling cards in the same grid.** Each chapter card
 title is a real `<h2>` (`hsk/[level]/page.tsx:50`), but the featured "Combined" card right next to
 it (`QuizLinkCard.tsx:25-30`) renders its title as a plain `<span>` — same pattern on the chapter
 Learn page's dialog teaser. A screen-reader user navigating by heading skips the featured card
 entirely. **Fix:** make `QuizLinkCard`'s title an `<h2>` (or accept a `headingLevel` prop).
+**Fixed** in `8dcfb32` — `QuizLinkCard`'s title is now a real `<h2>`.
 
-**Low, likely — `QuizLinkCard`'s icon has no `aria-hidden`, inconsistent with the landing page's own
+**Low, likely — ✅ Fixed. `QuizLinkCard`'s icon has no `aria-hidden`, inconsistent with the landing page's own
 pattern.** [QuizLinkCard.tsx:22](../src/components/quiz/QuizLinkCard.tsx) — `lucide-react`'s
 default attributes never set `aria-hidden`, unlike the landing page's own `FEATURES` icons which do
 (`page.tsx:165`). **Fix:** add `aria-hidden` to the icon.
+**Fixed** in `8dcfb32`.
 
-**Low — no locale-aware number formatting for any count in scope.** `page.tsx:105-106,155-157,198-204`
+**Low — ✅ Fixed. No locale-aware number formatting for any count in scope.** `page.tsx:105-106,155-157,198-204`
 and `hsk/[level]/page.tsx:52` all interpolate raw numbers with no `toLocaleString()`. Harmless today
 (largest value is 1173) but will matter once a bigger aggregate ships. **Fix:** wrap in
 `.toLocaleString()` where a value could plausibly cross 1,000+.
+**Fixed** in `8dcfb32` — wrapped in `.toLocaleString()`.
 
 Checked clean: no literal `...` ellipses anywhere in scope; the leaderboard's "(you)" label is a
 genuine redundant-status-cue done right (border + background + text); resilience to long content
@@ -101,9 +109,14 @@ N/A — no forms exist on any page in this scope. Nothing to check.
 Checked clean — no images anywhere in scope (grep-confirmed zero `next/image`/`<img>` matches), so
 no image-caused CLS risk. The landing "logo" is a styled `<span>`, not an image.
 
-**Low, unconfirmed — no virtualization on the combined Learn page's category tables.** E.g. HSK 1
+**Low, unconfirmed — not fixed, deliberately deferred. No virtualization on the combined Learn page's
+category tables.** E.g. HSK 1
 combined already renders a 57-row "Verb" table in full. Not confirmed as an actual jank problem at
 today's data scale (simple text rows, no per-row computation) — flagged Low/deferred.
+**Still not done, deliberately** — the fixing agent judged a `content-visibility: auto` change not
+reliably trivial/low-risk for `<tr>` elements specifically, per this finding's own
+"unconfirmed real-world impact" framing above. Left open rather than risking a speculative change to
+table rows.
 
 ## Design
 
@@ -113,6 +126,10 @@ merge-duplicates guidance. Checked clean otherwise: no shadows/radii/gradients i
 root; interactive elements correctly darken (not lighten) on hover, per docs/10's own rule.
 
 ### Taste Skill — landing page (`/`, logged-out) aesthetic assessment
+
+**Note: these are observations only, not action items** — nothing in this subsection was ever framed
+as something to fix, so it's neither "✅ Fixed" nor "open"; it was out of scope for the docs/62-65
+fix pass by design.
 
 Applied per the task's instructions — this route is exactly Taste Skill's intended scope (landing
 page), unlike the rest of this app.
