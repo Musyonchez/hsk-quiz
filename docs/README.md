@@ -29,6 +29,10 @@ drifts, that's a bug, not expected staleness.
   hardening/CI-CD/deploy/auth checklist, also imported from toolbox; every item it covers is
   already done here via 16/21/35/36/37, kept live for its still-generalizable platform-gotcha and
   PR-bot sections
+- [60-web-interface-guidelines.md](60-web-interface-guidelines.md) — Vercel's full UI/UX/
+  accessibility/performance checklist, imported verbatim from the `claude/` toolbox folder; a
+  checklist to apply/audit against for future UI work, not a description of what's already built
+  here — see docs/08 and docs/10 for that
 
 ## 2. Historical / point-in-time (accurate about *when they were written*, not necessarily today)
 
@@ -53,6 +57,10 @@ number, the more recent (and usually the more currently-accurate) the doc.
 - [57-saved-words-plan.md](57-saved-words-plan.md) — bookmarking individual words, drillable via
   the existing quiz runners (v1 built; multi-list/onboarding/auto-hide still plan-only, see its
   **Later** section)
+- [59-toolbox-folder-implementation-plan.md](59-toolbox-folder-implementation-plan.md) — the
+  per-item implement/defer decision for the imported `claude/` toolbox folder (2 reference files +
+  5 skills); one Ponytail/agent-skills/Graphify follow-up each still open, see its **Follow-ups**
+  section
 
 ## 3. Audits (findings-at-a-point-in-time; check for "✅ Fixed" annotations before trusting a claim)
 
