@@ -1,10 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/require-session";
 import { getCombinedWords, getLevelName } from "@/lib/queries";
 import { isLevelSlug } from "@/lib/hsk-level";
 import { VocabTable } from "@/components/vocab/VocabTable";
 import { pillClasses } from "@/components/pill-classes";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ level: string }>;
+}): Promise<Metadata> {
+  const { level: levelSlug } = await params;
+  if (!isLevelSlug(levelSlug)) return {};
+  const level = await getLevelName(levelSlug);
+  if (!level) return {};
+  return { title: `${level.name} — Combined` };
+}
 
 export default async function CombinedLearnPage({
   params,
@@ -22,7 +35,7 @@ export default async function CombinedLearnPage({
   if (words.length === 0 || !level) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-12 sm:px-6">
       <div>
         <Link
           href={`/hsk/${levelSlug}`}

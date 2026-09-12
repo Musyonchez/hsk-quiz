@@ -19,15 +19,15 @@ export function QuizLinkCard({
     >
       {Icon && (
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground">
-          <Icon size={20} />
+          <Icon aria-hidden size={20} />
         </span>
       )}
-      <span className="flex flex-col">
+      <div className="flex flex-col">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {eyebrow}
         </span>
-        <span className="mt-1 text-lg font-semibold">{title}</span>
-      </span>
+        <h2 className="mt-1 text-lg font-semibold">{title}</h2>
+      </div>
     </Link>
   );
 }

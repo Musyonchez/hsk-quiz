@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { MessageSquare } from "lucide-react";
 import { requireSession } from "@/lib/auth/require-session";
 import { getChapterDialogWordCount, getChapterWithWords } from "@/lib/queries";
@@ -7,6 +8,19 @@ import { isLevelSlug } from "@/lib/hsk-level";
 import { VocabTable } from "@/components/vocab/VocabTable";
 import { pillClasses } from "@/components/pill-classes";
 import { QuizLinkCard } from "@/components/quiz/QuizLinkCard";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ level: string; chapter: string }>;
+}): Promise<Metadata> {
+  const { level: levelSlug, chapter: chapterParam } = await params;
+  const chapterNumber = Number(chapterParam);
+  if (!isLevelSlug(levelSlug) || !Number.isInteger(chapterNumber)) return {};
+  const chapter = await getChapterWithWords(levelSlug, chapterNumber);
+  if (!chapter) return {};
+  return { title: `Chapter ${chapter.number} — ${chapter.title}` };
+}
 
 export default async function ChapterLearnPage({
   params,
@@ -29,7 +43,7 @@ export default async function ChapterLearnPage({
   if (!chapter) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-12 sm:px-6">
       <div>
         <Link
           href={`/hsk/${levelSlug}`}
