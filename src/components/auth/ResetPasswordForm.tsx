@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { pillClasses } from "@/components/pill-classes";
 import { PasswordField } from "@/components/auth/PasswordField";
@@ -17,6 +17,11 @@ export function ResetPasswordForm({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +29,7 @@ export function ResetPasswordForm({
     setError(null);
 
     if (password !== confirmPassword) {
-      setError("Passwords don't match.");
+      setError("Passwords don’t match.");
       return;
     }
 
@@ -48,7 +53,10 @@ export function ResetPasswordForm({
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4">
+    <main
+      id="main-content"
+      className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4"
+    >
       <div className="flex flex-col items-center text-center">
         <span
           aria-hidden
@@ -85,6 +93,7 @@ export function ResetPasswordForm({
             minLength={8}
             hint="At least 8 characters."
             autoComplete="new-password"
+            autoFocus
           />
           <PasswordField
             label="Confirm new password"
@@ -93,7 +102,11 @@ export function ResetPasswordForm({
             minLength={8}
             autoComplete="new-password"
           />
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {error && (
+            <p ref={errorRef} role="alert" tabIndex={-1} className="text-sm text-danger">
+              {error}
+            </p>
+          )}
           <button
             type="submit"
             disabled={submitting}

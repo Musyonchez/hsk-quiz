@@ -1,11 +1,17 @@
+import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/require-session";
 import { ChangePasswordForm } from "@/components/auth/ChangePasswordForm";
+
+export const metadata: Metadata = { title: "Account" };
 
 export default async function AccountPage() {
   const user = await requireSession();
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4">
+    <main
+      id="main-content"
+      className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4"
+    >
       <div className="flex flex-col items-center text-center">
         <span
           aria-hidden
