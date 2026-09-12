@@ -82,7 +82,11 @@ the doc itself hasn't been touched since.
   a different category split surfaced real WCAG contrast-math findings the prior splits hadn't
 - [58-audit-2026-08-20.md](58-audit-2026-08-20.md) — fifth round, docs/53 again, focused on the
   newly-shipped Saved Words feature (docs/57); 2 P1s found and fixed same-day, 19 P2-P4 still open
-  — start here for the most recent state
+- [61-audit-2026-09-13.md](61-audit-2026-09-13.md) — sixth round, first pass against docs/60's Web
+  Interface Guidelines checklist instead of a general sweep; split by UI area into four companion
+  docs ([62](62-audit-auth-account.md), [63](63-audit-landing-level-hub-learn.md),
+  [64](64-audit-quiz-runner.md), [65](65-audit-leaderboard-friends-saved-words.md)); zero High
+  findings, ~23 Medium still open — start here for the most recent state
 
 ## Archive
 
