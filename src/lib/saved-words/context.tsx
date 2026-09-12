@@ -6,7 +6,7 @@
 // a server-fetched snapshot (RootLayout → getSavedWordsInitialState) so the
 // plus icon's saved-state survives a fresh page load, not just optimistic
 // updates made in the current tab.
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/toast/ToastProvider";
 import type { SavedWordsInitialState } from "@/lib/queries";
 
@@ -63,7 +63,9 @@ export function SavedWordsProvider({
   // deleted. Mirroring `saved` into a ref makes the check always see the
   // latest state no matter when the closure is actually invoked.
   const savedRef = useRef(saved);
-  savedRef.current = saved;
+  useEffect(() => {
+    savedRef.current = saved;
+  }, [saved]);
 
   const unsave = useCallback((chinese: string) => {
     setSaved((prev) => {
