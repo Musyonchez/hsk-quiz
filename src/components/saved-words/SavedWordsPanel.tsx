@@ -10,6 +10,8 @@ import type { QuizWord } from "@/quiz/types";
 import { QuizModeGate } from "@/components/quiz/QuizModeGate";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { SaveWordButton } from "@/components/SaveWordButton";
+import { useSavedWords } from "@/lib/saved-words/context";
+import { useToast } from "@/components/toast/ToastProvider";
 
 export type SavedWord = {
   id: number;
@@ -27,15 +29,45 @@ export function SavedWordsPanel({ words }: { words: SavedWord[] }) {
   // list that's shrunk out from under it (same reasoning docs/32 §2 gives
   // for keying it on the mode itself).
   const [quizKey, setQuizKey] = useState(0);
+  const { save, unsave } = useSavedWords();
+  const { show } = useToast();
 
-  async function remove(id: number) {
-    setRemovingId(id);
-    const res = await fetch(`/api/saved-words/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setList((prev) => prev.filter((w) => w.id !== id));
-      setQuizKey((k) => k + 1);
-    }
+  // docs/65 finding 1 — mirrors context.tsx's save() Undo pattern (confirm
+  // via toast, Undo re-POSTs) instead of removing with no confirmation, and
+  // syncs the shared SavedWordsContext map on success so this word's
+  // saved-state is correct everywhere else without a reload (same root
+  // cause as docs/58's 58-3/58-4).
+  async function remove(word: SavedWord) {
+    setRemovingId(word.id);
+    const res = await fetch(`/api/saved-words/${word.id}`, { method: "DELETE" });
     setRemovingId(null);
+
+    if (!res.ok) {
+      show({ message: "Couldn't remove that word — try again." });
+      return;
+    }
+
+    setList((prev) => prev.filter((w) => w.id !== word.id));
+    setQuizKey((k) => k + 1);
+    unsave(word.chinese);
+
+    show({
+      message: `Removed ${word.chinese}.`,
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const id = await save({
+            chinese: word.chinese,
+            pinyin: word.pinyin,
+            meaning: word.meaning,
+          });
+          if (id != null) {
+            setList((prev) => [...prev, { ...word, id }]);
+            setQuizKey((k) => k + 1);
+          }
+        },
+      },
+    });
   }
 
   if (list.length === 0) {
@@ -106,7 +138,7 @@ export function SavedWordsPanel({ words }: { words: SavedWord[] }) {
                   <td className="px-3 py-2 text-right">
                     <button
                       type="button"
-                      onClick={() => remove(word.id)}
+                      onClick={() => remove(word)}
                       disabled={removingId === word.id}
                       aria-label={`Remove ${word.chinese}`}
                       className="inline-flex items-center justify-center rounded-full p-1 text-muted-foreground transition-colors hover:bg-surface-raised hover:text-danger disabled:opacity-50"

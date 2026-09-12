@@ -6,7 +6,7 @@
 // a server-fetched snapshot (RootLayout → getSavedWordsInitialState) so the
 // plus icon's saved-state survives a fresh page load, not just optimistic
 // updates made in the current tab.
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/toast/ToastProvider";
 import type { SavedWordsInitialState } from "@/lib/queries";
 
@@ -23,7 +23,14 @@ type SavedWordsContextValue = {
   // later render, so a bare refresh doesn't actually reach here.
   setEnabled: (enabled: boolean) => void;
   isSaved: (chinese: string) => boolean;
-  save: (word: SavedWordInput) => Promise<void>;
+  // Returns the SavedWord id on success (new or pre-existing), null on
+  // failure — callers that need the id back (SavedWordsPanel's remove-undo,
+  // docs/65 finding 1) can use it; SaveWordButton just ignores it.
+  save: (word: SavedWordInput) => Promise<number | null>;
+  // Pure state sync, no fetch — for a caller that already ran its own
+  // DELETE (SavedWordsPanel's remove()) and just needs the shared map to
+  // stay in sync, same reasoning as `setEnabled` above (58-2).
+  unsave: (chinese: string) => void;
 };
 
 const SavedWordsContext = createContext<SavedWordsContextValue | null>(null);
@@ -45,11 +52,32 @@ export function SavedWordsProvider({
 
   const isSaved = useCallback((chinese: string) => saved.has(chinese), [saved]);
 
+  // A caller can hold onto `save` across a render it wasn't captured in —
+  // SavedWordsPanel's remove()-then-Undo (docs/65 finding 1) calls unsave()
+  // and hands a `save` closure to a toast's onClick in the same breath, and
+  // that onClick may not run until well after several re-renders. Without
+  // this ref, `save`'s own dedup check below would read the `saved` map as
+  // it stood at closure-creation time (still containing the just-unsaved
+  // word), wrongly conclude "already saved," and skip the re-POST entirely
+  // — Undo would restore the row in the UI while the server copy stays
+  // deleted. Mirroring `saved` into a ref makes the check always see the
+  // latest state no matter when the closure is actually invoked.
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+
+  const unsave = useCallback((chinese: string) => {
+    setSaved((prev) => {
+      const next = new Map(prev);
+      next.delete(chinese);
+      return next;
+    });
+  }, []);
+
   const save = useCallback(
     async (word: SavedWordInput) => {
-      if (saved.has(word.chinese)) {
+      if (savedRef.current.has(word.chinese)) {
         show({ message: "Already saved." });
-        return;
+        return savedRef.current.get(word.chinese) ?? null;
       }
 
       const res = await fetch("/api/saved-words", {
@@ -59,7 +87,7 @@ export function SavedWordsProvider({
       });
       if (!res.ok) {
         show({ message: "Couldn't save that word — try again." });
-        return;
+        return null;
       }
       const data: { id: number; alreadySaved: boolean } = await res.json();
 
@@ -67,7 +95,7 @@ export function SavedWordsProvider({
 
       if (data.alreadySaved) {
         show({ message: "Already saved." });
-        return;
+        return data.id;
       }
 
       // Deliberately only ever the Chinese character, never `word.pinyin`/
@@ -80,22 +108,19 @@ export function SavedWordsProvider({
         action: {
           label: "Undo",
           onClick: async () => {
-            setSaved((prev) => {
-              const next = new Map(prev);
-              next.delete(word.chinese);
-              return next;
-            });
+            unsave(word.chinese);
             await fetch(`/api/saved-words/${data.id}`, { method: "DELETE" }).catch(() => {});
           },
         },
       });
+      return data.id;
     },
-    [saved, show]
+    [show, unsave]
   );
 
   const value = useMemo(
-    () => ({ enabled, setEnabled, isSaved, save }),
-    [enabled, isSaved, save]
+    () => ({ enabled, setEnabled, isSaved, save, unsave }),
+    [enabled, isSaved, save, unsave]
   );
 
   return <SavedWordsContext.Provider value={value}>{children}</SavedWordsContext.Provider>;
