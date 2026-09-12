@@ -86,7 +86,8 @@ the doc itself hasn't been touched since.
   Interface Guidelines checklist instead of a general sweep; split by UI area into four companion
   docs ([62](62-audit-auth-account.md), [63](63-audit-landing-level-hub-learn.md),
   [64](64-audit-quiz-runner.md), [65](65-audit-leaderboard-friends-saved-words.md)); zero High
-  findings, ~23 Medium still open — start here for the most recent state
+  findings, ~23 Medium found and fixed same-day, a handful of Low items deliberately deferred —
+  start here for the most recent state
 
 ## Archive
 
