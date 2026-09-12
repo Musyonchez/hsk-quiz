@@ -79,7 +79,7 @@ export function SpeakerButton({
         playAudio(src).catch(() => setPlaying(false));
       }}
       aria-label={`Play pronunciation${kind === "word" ? "" : " of sentence"}`}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full p-1 text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground ${
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-1 text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground ${
         playing ? "text-accent" : ""
       } ${className}`}
     >
