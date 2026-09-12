@@ -1,11 +1,25 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/require-session";
 import { getChapterDialogWords, getChapterWithWords } from "@/lib/queries";
 import { isLevelSlug } from "@/lib/hsk-level";
 import { quizKeyFor } from "@/quiz/quiz-key";
 import { AllWordsTabs } from "@/components/vocab/AllWordsTabs";
 import { QuizModeGate } from "@/components/quiz/QuizModeGate";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ level: string; chapter: string }>;
+}): Promise<Metadata> {
+  const { level: levelSlug, chapter: chapterParam } = await params;
+  const chapterNumber = Number(chapterParam);
+  if (!isLevelSlug(levelSlug) || !Number.isInteger(chapterNumber)) return {};
+  const chapter = await getChapterWithWords(levelSlug, chapterNumber);
+  if (!chapter) return {};
+  return { title: `Chapter ${chapter.number} — ${chapter.title} — All Words Quiz` };
+}
 
 // docs/hold/25-chapter-all-words-plan.md's Type pinyin / Match meaning tabs, quizzing
 // on a chapter's full dialog vocabulary instead of its curated New Words —
@@ -49,7 +63,7 @@ export default async function ChapterAllWordsQuizPage({
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
       <div>
         <Link href={backHref} className="text-sm text-muted-foreground hover:text-foreground">
           ← Chapter {chapter.number}

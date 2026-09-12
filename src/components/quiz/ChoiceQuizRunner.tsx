@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, EyeOff, Flag, Pause, Play, Shuffle } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, EyeOff, Pause, Play, Shuffle } from "lucide-react";
 import { formatDuration } from "@/quiz/format-time";
 import { buildChoices } from "@/quiz/meaning-choices";
 import { shuffle } from "@/quiz/shuffle";
@@ -15,6 +15,7 @@ import type { QuizWord } from "@/quiz/types";
 import { pillClasses } from "@/components/pill-classes";
 import { ToolbarButton } from "@/components/ToolbarButton";
 import { QuizResultsScreen } from "@/components/quiz/QuizResultsScreen";
+import { GiveUpControl } from "@/components/quiz/GiveUpControl";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { SaveWordButton } from "@/components/SaveWordButton";
 import { RevealMoreButton } from "@/components/RevealMoreButton";
@@ -124,6 +125,12 @@ function ChoiceQuizRunnerInner({
   const containerRef = useRef<HTMLDivElement>(null);
   const topStickyRef = useRef<HTMLDivElement>(null);
   const bottomStickyRef = useRef<HTMLDivElement>(null);
+  // docs/64 finding: clicking an option removes it from the DOM on the next
+  // render, dropping focus to <body> with nothing refocused. This ref
+  // points at the prompt heading, which persists across re-renders (no
+  // `key` tied to word.id) — focusing it in `pick()` below lands on the
+  // *next* question's prompt once React updates its text.
+  const promptRef = useRef<HTMLParagraphElement>(null);
 
   const currentWord = order[currentIndex];
   const total = order.length;
@@ -131,7 +138,7 @@ function ChoiceQuizRunnerInner({
   const score = [...answers.entries()].filter(([wordId, picked]) => picked === wordId).length;
   const effectiveQuizKey = quizKey ? withHardSuffix(quizKey, hidePinyin) : quizKey;
 
-  const { secondsLeft, finished } = useQuizCountdown({
+  const { secondsLeft, finished, announcement } = useQuizCountdown({
     timed,
     started,
     paused,
@@ -150,26 +157,36 @@ function ChoiceQuizRunnerInner({
     });
   const { showStats, toggleStats } = useStatsVisibility({ finished, score, total });
 
-  // Centers the current row between the top toolbar and the bottom
-  // prompt/options bar — this mode has two sticky bars instead of one (see
-  // docs/19), so the visible band is the space between them, not "below
-  // the top bar" like the typing quiz.
-  useEffect(() => {
-    if (!started || finished || paused) return;
-    const container = containerRef.current;
+  // Centers a row between the top toolbar and the bottom prompt/options bar
+  // — this mode has two sticky bars instead of one (see docs/19), so the
+  // visible band is the space between them, not "below the top bar" like
+  // the typing quiz. `topStickyRef`/`bottomStickyRef` are stable ref
+  // objects, so this callback's identity never changes — safe to list in
+  // the effect below without re-running on every render. docs/64: also
+  // checks prefers-reduced-motion before animating, and is called directly
+  // from a row's onFocus (not just the effect below) so Tab-focusing a row
+  // re-centers it too.
+  const centerRow = useCallback((row: HTMLElement) => {
     const topSticky = topStickyRef.current;
-    if (!container || !topSticky) return;
-    const row = container.querySelector<HTMLElement>(`[data-row-index="${currentIndex}"]`);
-    if (!row) return;
-
+    if (!topSticky) return;
     const topBottom = topSticky.getBoundingClientRect().bottom;
     const bottomTop = bottomStickyRef.current?.getBoundingClientRect().top ?? window.innerHeight;
     const remainingSpace = bottomTop - topBottom;
     const rowRect = row.getBoundingClientRect();
     const rowCenter = rowRect.top + rowRect.height / 2;
     const targetCenter = topBottom + remainingSpace / 2;
-    window.scrollBy({ top: rowCenter - targetCenter, behavior: "smooth" });
-  }, [currentIndex, started, finished, paused]);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: rowCenter - targetCenter, behavior: reduceMotion ? "auto" : "smooth" });
+  }, []);
+
+  useEffect(() => {
+    if (!started || finished || paused) return;
+    const container = containerRef.current;
+    if (!container) return;
+    const row = container.querySelector<HTMLElement>(`[data-row-index="${currentIndex}"]`);
+    if (!row) return;
+    centerRow(row);
+  }, [currentIndex, started, finished, paused, centerRow]);
 
   function goTo(index: number) {
     setCurrentIndex(((index % total) + total) % total);
@@ -198,6 +215,11 @@ function ChoiceQuizRunnerInner({
     }
 
     goTo(nextIncompleteIndex(currentIndex, 1));
+    // docs/64: goTo swaps in the next word's option set (different
+    // `option.id`s, so React unmounts the clicked button rather than just
+    // restyling it) — refocus the persistent prompt heading instead of
+    // letting focus drop to <body>. See promptRef's own comment.
+    promptRef.current?.focus();
   }
 
   if (finished) {
@@ -249,6 +271,14 @@ function ChoiceQuizRunnerInner({
               {formatDuration(secondsLeft)}
             </span>
           )}
+          {/* Visually-hidden throttled announcement (docs/64) — see
+              QuizRunner's identical comment for why this is separate from
+              the plain visible span above. */}
+          {timed && (
+            <span aria-live="polite" aria-atomic="true" className="sr-only">
+              {announcement}
+            </span>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <ToolbarButton
               onClick={() => goTo(nextIncompleteIndex(currentIndex, -1))}
@@ -276,15 +306,7 @@ function ChoiceQuizRunnerInner({
               Next
               <ChevronRight size={16} />
             </ToolbarButton>
-            <ToolbarButton
-              onClick={() => setFinishedState("gaveup")}
-              disabled={!started}
-              label="Give up"
-              variant="danger"
-            >
-              <Flag size={16} />
-              Give up
-            </ToolbarButton>
+            <GiveUpControl onConfirm={() => setFinishedState("gaveup")} disabled={!started} />
           </div>
         </div>
 
@@ -361,8 +383,15 @@ function ChoiceQuizRunnerInner({
                   onClick={() => started && goTo(index)}
                   // Same click target, reachable by keyboard too — see
                   // QuizRunner's identical comment for why tabIndex +
-                  // onKeyDown are needed here.
+                  // onKeyDown are needed here, and role/aria-label/onFocus
+                  // for the docs/64 accessible-name and sticky-toolbar-cover
+                  // fixes.
                   tabIndex={started ? 0 : undefined}
+                  role={started ? "button" : undefined}
+                  aria-label={started ? `Go to ${word.chinese}` : undefined}
+                  onFocus={(e) => {
+                    if (started) centerRow(e.currentTarget);
+                  }}
                   onKeyDown={(e) => {
                     if (started && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
@@ -370,7 +399,9 @@ function ChoiceQuizRunnerInner({
                     }
                   }}
                   className={
-                    (started ? "cursor-pointer " : "") +
+                    (started
+                      ? "cursor-pointer touch-manipulation [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem] "
+                      : "") +
                     (isCurrent
                       ? "border-l-4 border-l-current-row bg-current-row-surface"
                       : "border-l-4 border-l-transparent border-t border-border hover:bg-surface-raised")
@@ -422,7 +453,15 @@ function ChoiceQuizRunnerInner({
           ref={bottomStickyRef}
         >
           <div className="text-center">
-            <p className="text-2xl font-bold">{currentWord.chinese}</p>
+            {/* tabIndex=-1 + ref: a stable programmatic-focus target after
+                picking an option (docs/64) — see promptRef's own comment. */}
+            <p
+              ref={promptRef}
+              tabIndex={-1}
+              className="rounded text-2xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            >
+              {currentWord.chinese}
+            </p>
             {!hidePinyin && <p className="text-muted-foreground">{currentWord.pinyin}</p>}
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -432,7 +471,7 @@ function ChoiceQuizRunnerInner({
                 type="button"
                 disabled={currentAnswer !== undefined}
                 onClick={() => pick(currentWord.id, option.id)}
-                className={`rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed ${
+                className={`touch-manipulation rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed ${
                   currentAnswer === option.id
                     ? "border-current-row bg-current-row-surface font-medium"
                     : currentAnswer !== undefined

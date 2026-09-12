@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/require-session";
 import { getLevelName, getWordsForSelections, type CustomQuizSelection } from "@/lib/queries";
 import { isLevelSlug } from "@/lib/hsk-level";
@@ -44,6 +45,35 @@ function isUsable(selections: CustomQuizSelection[]): boolean {
   return true;
 }
 
+// Shared by generateMetadata and the page body below, so the page's <title>
+// (docs/61 merged finding 1) matches the on-page summary line exactly
+// instead of duplicating this map/join logic.
+function summarizeSelections(
+  selections: CustomQuizSelection[],
+  levelNames: ({ name: string } | null)[]
+): string {
+  return selections
+    .map((selection, i) => {
+      const name = levelNames[i]?.name ?? `HSK ${selection.levelSlug.toUpperCase()}`;
+      return selection.combined
+        ? `${name} (combined)`
+        : `${name} ch. ${[...selection.chapterNumbers].sort((a, b) => a - b).join(", ")}`;
+    })
+    .join(" · ");
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ picks?: string }>;
+}): Promise<Metadata> {
+  const { picks } = await searchParams;
+  const selections = parseSelections(picks);
+  if (!isUsable(selections)) return { title: "Custom Quiz" };
+  const levelNames = await Promise.all(selections.map((s) => getLevelName(s.levelSlug)));
+  return { title: `Custom Quiz — ${summarizeSelections(selections, levelNames)}` };
+}
+
 export default async function CrossLevelCustomQuizPage({
   searchParams,
 }: {
@@ -58,7 +88,7 @@ export default async function CrossLevelCustomQuizPage({
 
   if (!isUsable(selections)) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+      <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
         <div>
           <Link href={backHref} className="text-sm text-muted-foreground hover:text-foreground">
             ← Custom Quiz
@@ -78,17 +108,10 @@ export default async function CrossLevelCustomQuizPage({
   ]);
   if (words.length === 0) notFound();
 
-  const summary = selections
-    .map((selection, i) => {
-      const name = levelNames[i]?.name ?? `HSK ${selection.levelSlug.toUpperCase()}`;
-      return selection.combined
-        ? `${name} (combined)`
-        : `${name} ch. ${[...selection.chapterNumbers].sort((a, b) => a - b).join(", ")}`;
-    })
-    .join(" · ");
+  const summary = summarizeSelections(selections, levelNames);
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
       <div>
         <Link href={backHref} className="text-sm text-muted-foreground hover:text-foreground">
           ← Custom Quiz

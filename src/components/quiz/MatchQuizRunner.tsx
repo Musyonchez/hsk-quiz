@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
-import { EyeOff, Flag, Pause, Play } from "lucide-react";
+import { Fragment, useMemo, useRef, useState } from "react";
+import { EyeOff, Pause, Play } from "lucide-react";
 import { formatDuration } from "@/quiz/format-time";
 import { shuffle } from "@/quiz/shuffle";
 import { withHardSuffix } from "@/quiz/quiz-key";
@@ -14,6 +14,7 @@ import type { QuizWord } from "@/quiz/types";
 import { pillClasses } from "@/components/pill-classes";
 import { ToolbarButton } from "@/components/ToolbarButton";
 import { QuizResultsScreen } from "@/components/quiz/QuizResultsScreen";
+import { GiveUpControl } from "@/components/quiz/GiveUpControl";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { SaveWordButton } from "@/components/SaveWordButton";
 import { RevealMoreButton } from "@/components/RevealMoreButton";
@@ -134,6 +135,11 @@ function MatchQuizRunnerInner({
   const [started, setStarted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [finishedState, setFinishedState] = useState<"completed" | "gaveup" | null>(null);
+  // docs/64: both tiles clicked in a guess pair are removed from the DOM in
+  // resolvePair() below, dropping focus to <body> — this ref points at the
+  // grid container itself, which persists across re-renders (only its
+  // children shrink), so refocusing it there is a stable fallback.
+  const boardRef = useRef<HTMLDivElement>(null);
 
   const attemptedCount = total - leftBoard.length;
   const score = correctIds.size;
@@ -150,7 +156,7 @@ function MatchQuizRunnerInner({
   const effectiveFinishedState =
     finishedState ?? (words.length > 0 && leftBoard.length === 0 ? "completed" : null);
 
-  const { secondsLeft, finished } = useQuizCountdown({
+  const { secondsLeft, finished, announcement } = useQuizCountdown({
     timed,
     started,
     paused,
@@ -180,6 +186,10 @@ function MatchQuizRunnerInner({
     setRightBoard((prev) => prev.filter((id) => id !== rightId));
     setSelectedLeft(null);
     setSelectedRight(null);
+    // docs/64: both clicked tiles are gone from the DOM after this — refocus
+    // the board container (persists across the re-render) rather than
+    // letting focus drop to <body>. See boardRef's own comment.
+    boardRef.current?.focus();
   }
 
   function pickLeft(id: number) {
@@ -243,6 +253,14 @@ function MatchQuizRunnerInner({
               {formatDuration(secondsLeft)}
             </span>
           )}
+          {/* Visually-hidden throttled announcement (docs/64) — see
+              QuizRunner's identical comment for why this is separate from
+              the plain visible span above. */}
+          {timed && (
+            <span aria-live="polite" aria-atomic="true" className="sr-only">
+              {announcement}
+            </span>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             {timed && (
               <ToolbarButton
@@ -254,15 +272,7 @@ function MatchQuizRunnerInner({
                 {paused ? "Resume" : "Pause"}
               </ToolbarButton>
             )}
-            <ToolbarButton
-              onClick={() => setFinishedState("gaveup")}
-              disabled={!started}
-              label="Give up"
-              variant="danger"
-            >
-              <Flag size={16} />
-              Give up
-            </ToolbarButton>
+            <GiveUpControl onConfirm={() => setFinishedState("gaveup")} disabled={!started} />
           </div>
         </div>
 
@@ -359,7 +369,11 @@ function MatchQuizRunnerInner({
         // horizontal alignment with the other column. Native grid row-sizing
         // (each row auto-sizes to its tallest cell) handles this for free;
         // two separate flex-col stacks never could.
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <div
+          ref={boardRef}
+          tabIndex={-1}
+          className="grid grid-cols-2 gap-x-4 gap-y-2 rounded outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
           {leftBoard.map((leftId, i) => {
             const rightId = rightBoard[i];
             const leftWord = byId.get(leftId)!;
@@ -370,7 +384,7 @@ function MatchQuizRunnerInner({
                   type="button"
                   onClick={() => pickLeft(leftId)}
                   aria-pressed={selectedLeft === leftId}
-                  className={`rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
+                  className={`touch-manipulation rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
                     selectedLeft === leftId
                       ? "border-current-row bg-current-row-surface font-medium"
                       : "border-border hover:border-border-strong hover:bg-surface-raised"
@@ -388,7 +402,7 @@ function MatchQuizRunnerInner({
                   type="button"
                   onClick={() => pickRight(rightId)}
                   aria-pressed={selectedRight === rightId}
-                  className={`rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
+                  className={`touch-manipulation rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
                     selectedRight === rightId
                       ? "border-current-row bg-current-row-surface font-medium"
                       : "border-border hover:border-border-strong hover:bg-surface-raised"

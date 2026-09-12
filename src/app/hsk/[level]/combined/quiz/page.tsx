@@ -1,11 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/require-session";
 import { getCombinedWords, getLevelName, getLevelsOverview } from "@/lib/queries";
 import { isLevelSlug } from "@/lib/hsk-level";
 import { quizKeyFor } from "@/quiz/quiz-key";
 import { getQuizNavigation } from "@/quiz/quiz-navigation";
 import { QuizModeGate } from "@/components/quiz/QuizModeGate";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ level: string }>;
+}): Promise<Metadata> {
+  const { level: levelSlug } = await params;
+  if (!isLevelSlug(levelSlug)) return {};
+  const level = await getLevelName(levelSlug);
+  if (!level) return {};
+  return { title: `${level.name} — Combined Quiz` };
+}
 
 export default async function CombinedQuizPage({
   params,
@@ -45,7 +58,7 @@ export default async function CombinedQuizPage({
   const durationSeconds = (combinedDurationMinutes[levelSlug] ?? 10) * 60;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
       <div>
         <Link href={backHref} className="text-sm text-muted-foreground hover:text-foreground">
           ← {level.name} Combined
