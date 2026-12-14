@@ -31,7 +31,7 @@ import { VocabTableGroup } from "@/components/vocab/VocabTable";
 const FEATURES = [
   {
     icon: Keyboard,
-    title: "Type it, don't just recognize it",
+    title: "Type it, don’t just recognize it",
     body:
       "Pinyin mode means typing from memory — the same recall the real exam demands, not multiple choice. Tone marks are optional: gongjin matches gōngjīn.",
   },
@@ -63,7 +63,7 @@ const FEATURES = [
     icon: MessageSquare,
     title: "Real dialogs, not just flashcards",
     body:
-      "Read each chapter's actual textbook conversation, then quiz on every word it uses — not just the ones officially called out as \"new.\"",
+      "Read each chapter’s actual textbook conversation, then quiz on every word it uses — not just the ones officially called out as “new.”",
   },
   {
     icon: Trophy,
@@ -106,7 +106,7 @@ export default async function LandingPage() {
   const totalChapters = levels.reduce((sum, level) => sum + level._count.chapters, 0);
 
   return (
-    <main className="flex flex-col items-center px-4 sm:px-6">
+    <main id="main-content" className="flex flex-col items-center px-4 sm:px-6">
       {/* Structured data — only rendered on the logged-out marketing view,
           which is the only version of this page a crawler ever actually
           sees (a logged-in visitor gets LoggedInHome instead, and every
@@ -174,7 +174,7 @@ export default async function LandingPage() {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           What you&rsquo;ll see
         </h2>
-        <div className="w-full max-w-md">
+        <div className="w-full max-w-lg">
           <VocabTableGroup words={[...PREVIEW_ROWS]} />
         </div>
       </section>
@@ -198,7 +198,7 @@ function AuthCta() {
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex flex-col items-center">
-      <span className="text-3xl font-bold tabular-nums">{value}</span>
+      <span className="text-3xl font-bold tabular-nums">{value.toLocaleString()}</span>
       <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
     </div>
   );
@@ -213,7 +213,7 @@ async function LoggedInHome({ userId }: { userId: number }) {
   ]);
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-12 sm:px-6">
       <div>
         <h1 className="text-2xl font-bold">HSK Quiz</h1>
         <p className="mt-1 text-muted-foreground">
@@ -224,7 +224,9 @@ async function LoggedInHome({ userId }: { userId: number }) {
       {recentAttempt && (
         <p className="text-sm text-muted-foreground">
           Last played: {describeQuizKey(recentAttempt.quizKey, levels)} —{" "}
-          {recentAttempt.score}/{recentAttempt.total}
+          <span className="tabular-nums">
+            {recentAttempt.score}/{recentAttempt.total}
+          </span>
         </p>
       )}
 

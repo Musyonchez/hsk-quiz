@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
+
+export const metadata: Metadata = { title: "Reset password" };
 
 // better-auth stores a reset token's owner as Verification.value (the
 // user's id) under identifier `reset-password:${token}` — confirmed against

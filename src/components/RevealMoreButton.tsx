@@ -16,7 +16,7 @@ export function RevealMoreButton({
       type="button"
       onClick={onClick}
       aria-label="Show more words"
-      className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border py-2 text-sm text-muted-foreground transition-colors hover:border-border-strong hover:bg-surface-raised hover:text-foreground"
+      className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border py-2 text-sm text-muted-foreground transition-colors hover:border-border-strong hover:bg-surface-raised hover:text-foreground"
     >
       <ChevronDown size={16} />
       Show more

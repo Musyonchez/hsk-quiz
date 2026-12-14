@@ -1,9 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/require-session";
 import { getLevelName, getWordsForChapters } from "@/lib/queries";
 import { isLevelSlug } from "@/lib/hsk-level";
 import { QuizModeGate } from "@/components/quiz/QuizModeGate";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ level: string }>;
+}): Promise<Metadata> {
+  const { level: levelSlug } = await params;
+  if (!isLevelSlug(levelSlug)) return {};
+  const level = await getLevelName(levelSlug);
+  if (!level) return {};
+  return { title: `${level.name} — Custom Quiz` };
+}
 
 function parseChapterNumbers(raw: string | undefined): number[] {
   if (!raw) return [];
@@ -33,7 +46,7 @@ export default async function CustomQuizPage({
 
   if (chapterNumbers.length < 2) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+      <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
         <div>
           <Link href={backHref} className="text-sm text-muted-foreground hover:text-foreground">
             ← Custom Quiz
@@ -54,7 +67,7 @@ export default async function CustomQuizPage({
   if (!level || words.length === 0) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
       <div>
         <Link href={backHref} className="text-sm text-muted-foreground hover:text-foreground">
           ← Custom Quiz

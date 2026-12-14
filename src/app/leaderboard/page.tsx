@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Trophy } from "lucide-react";
@@ -6,6 +7,17 @@ import { getLevelWithChapters, getLevelsOverview } from "@/lib/queries";
 import { isLevelSlug } from "@/lib/hsk-level";
 import { quizKeyFor } from "@/quiz/quiz-key";
 import { QuizLinkCard } from "@/components/quiz/QuizLinkCard";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ level?: string }>;
+}): Promise<Metadata> {
+  const { level: levelSlug } = await searchParams;
+  if (!levelSlug || !isLevelSlug(levelSlug)) return { title: "Leaderboard" };
+  const level = await getLevelWithChapters(levelSlug);
+  return { title: level ? `${level.name} Leaderboard` : "Leaderboard" };
+}
 
 export default async function LeaderboardPickerPage({
   searchParams,
@@ -20,7 +32,7 @@ export default async function LeaderboardPickerPage({
   if (!levelSlug) {
     const levels = await getLevelsOverview();
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+      <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
         <h1 className="flex items-center gap-2 text-2xl font-bold">
           <Trophy size={22} className="text-muted-foreground" />
           Leaderboard
@@ -54,7 +66,7 @@ export default async function LeaderboardPickerPage({
     }`;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
       <div>
         <Link href="/leaderboard" className="text-sm text-muted-foreground hover:text-foreground">
           ← Leaderboard
@@ -63,17 +75,23 @@ export default async function LeaderboardPickerPage({
       </div>
 
       <div className="flex gap-2">
-        <Link href={`/leaderboard?level=${levelSlug}&mode=type`} className={tabClasses(mode === "type")}>
+        <Link
+          href={`/leaderboard?level=${levelSlug}&mode=type`}
+          aria-current={mode === "type" ? "page" : undefined}
+          className={tabClasses(mode === "type")}
+        >
           Type pinyin
         </Link>
         <Link
           href={`/leaderboard?level=${levelSlug}&mode=meaning`}
+          aria-current={mode === "meaning" ? "page" : undefined}
           className={tabClasses(mode === "meaning")}
         >
           English
         </Link>
         <Link
           href={`/leaderboard?level=${levelSlug}&mode=character`}
+          aria-current={mode === "character" ? "page" : undefined}
           className={tabClasses(mode === "character")}
         >
           Character

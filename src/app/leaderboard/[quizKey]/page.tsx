@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/require-session";
@@ -5,6 +6,16 @@ import { getAcceptedFriendUserIds, getLeaderboard, getLevelsOverview } from "@/l
 import { isLevelSlug } from "@/lib/hsk-level";
 import { describeQuizKey, parseQuizKey } from "@/quiz/quiz-key";
 import { LeaderboardTable } from "@/components/vocab/LeaderboardTable";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ quizKey: string }>;
+}): Promise<Metadata> {
+  const { quizKey } = await params;
+  const levels = await getLevelsOverview();
+  return { title: describeQuizKey(quizKey, levels) };
+}
 
 export default async function LeaderboardPage({
   params,
@@ -34,7 +45,7 @@ export default async function LeaderboardPage({
     }`;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
       <div>
         <Link href="/leaderboard" className="text-sm text-muted-foreground hover:text-foreground">
           ← Leaderboard
@@ -43,10 +54,18 @@ export default async function LeaderboardPage({
       </div>
 
       <div className="flex gap-2">
-        <Link href={`/leaderboard/${quizKey}?scope=global`} className={tabClasses(scope === "global")}>
+        <Link
+          href={`/leaderboard/${quizKey}?scope=global`}
+          aria-current={scope === "global" ? "page" : undefined}
+          className={tabClasses(scope === "global")}
+        >
           Global
         </Link>
-        <Link href={`/leaderboard/${quizKey}?scope=friends`} className={tabClasses(scope === "friends")}>
+        <Link
+          href={`/leaderboard/${quizKey}?scope=friends`}
+          aria-current={scope === "friends" ? "page" : undefined}
+          className={tabClasses(scope === "friends")}
+        >
           Friends
         </Link>
       </div>

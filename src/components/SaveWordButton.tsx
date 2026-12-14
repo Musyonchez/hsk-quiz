@@ -42,9 +42,9 @@ export function SaveWordButton({
         save({ chinese, pinyin, meaning });
       }}
       aria-label={saved ? `${chinese} already saved` : `Save ${chinese}`}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full p-1 transition-colors ${
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-1 transition-colors ${
         saved
-          ? "text-accent"
+          ? "text-accent-secondary"
           : "text-muted-foreground hover:bg-surface-raised hover:text-foreground"
       } ${className}`}
     >

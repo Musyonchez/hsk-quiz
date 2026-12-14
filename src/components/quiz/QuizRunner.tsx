@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, EyeOff, Flag, Pause, Play, Shuffle } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, EyeOff, Pause, Play, Shuffle } from "lucide-react";
 import { matchesPinyin } from "@/quiz/pinyin-match";
 import { formatDuration } from "@/quiz/format-time";
 import { withHardSuffix } from "@/quiz/quiz-key";
@@ -15,6 +15,7 @@ import type { QuizWord } from "@/quiz/types";
 import { pillClasses } from "@/components/pill-classes";
 import { ToolbarButton } from "@/components/ToolbarButton";
 import { QuizResultsScreen } from "@/components/quiz/QuizResultsScreen";
+import { GiveUpControl } from "@/components/quiz/GiveUpControl";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { SaveWordButton } from "@/components/SaveWordButton";
 import { RevealMoreButton } from "@/components/RevealMoreButton";
@@ -119,7 +120,7 @@ function QuizRunnerInner({
   const total = order.length;
   const effectiveQuizKey = quizKey ? withHardSuffix(quizKey, hideSecondColumn) : quizKey;
 
-  const { secondsLeft, finished } = useQuizCountdown({
+  const { secondsLeft, finished, announcement } = useQuizCountdown({
     timed,
     started,
     paused,
@@ -142,27 +143,38 @@ function QuizRunnerInner({
     if (started && !finished && !paused) inputRef.current?.focus();
   }, [currentIndex, started, finished, paused]);
 
-  // Center the current row in the space actually visible below the sticky
+  // Centers a row in the space actually visible below the sticky
   // score/timer/input bar — not the full viewport (scrollIntoView's
   // block:"center" would tuck the row half-behind that sticky bar instead).
+  // `stickyRef` is a stable ref object, so this callback's identity never
+  // changes — safe to list in the effect below without re-running on every
+  // render. docs/64: also checks prefers-reduced-motion before animating,
+  // and is called directly from a row's onFocus (not just the effect below)
+  // so Tab-focusing a row re-centers it too, since the browser's own default
+  // focus-scroll knows nothing about the sticky bar's height.
+  const centerRow = useCallback((row: HTMLElement) => {
+    const sticky = stickyRef.current;
+    if (!sticky) return;
+    const stickyBottom = sticky.getBoundingClientRect().bottom;
+    const remainingSpace = window.innerHeight - stickyBottom;
+    const rowRect = row.getBoundingClientRect();
+    const rowCenter = rowRect.top + rowRect.height / 2;
+    const targetCenter = stickyBottom + remainingSpace / 2;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: rowCenter - targetCenter, behavior: reduceMotion ? "auto" : "smooth" });
+  }, []);
+
   // Covers every way currentIndex changes: auto-advance on a correct
   // answer, Prev/Next, and clicking a row directly (all funnel through
   // goTo).
   useEffect(() => {
     if (!started || finished) return;
     const container = containerRef.current;
-    const sticky = stickyRef.current;
-    if (!container || !sticky) return;
+    if (!container) return;
     const row = container.querySelector<HTMLElement>(`[data-row-index="${currentIndex}"]`);
     if (!row) return;
-
-    const stickyBottom = sticky.getBoundingClientRect().bottom;
-    const remainingSpace = window.innerHeight - stickyBottom;
-    const rowRect = row.getBoundingClientRect();
-    const rowCenter = rowRect.top + rowRect.height / 2;
-    const targetCenter = stickyBottom + remainingSpace / 2;
-    window.scrollBy({ top: rowCenter - targetCenter, behavior: "smooth" });
-  }, [currentIndex, started, finished]);
+    centerRow(row);
+  }, [currentIndex, started, finished, centerRow]);
 
   function goTo(index: number) {
     const next = ((index % total) + total) % total;
@@ -250,6 +262,15 @@ function QuizRunnerInner({
               {formatDuration(secondsLeft)}
             </span>
           )}
+          {/* Visually-hidden throttled announcement (docs/64) — the visible
+              span above never gets aria-live (a per-tick announcement would
+              be far too noisy), but a screen-reader user still needs to
+              know time is running out. */}
+          {timed && (
+            <span aria-live="polite" aria-atomic="true" className="sr-only">
+              {announcement}
+            </span>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <ToolbarButton
               onClick={() => goTo(nextIncompleteIndex(currentIndex, -1, correctIds))}
@@ -277,15 +298,7 @@ function QuizRunnerInner({
               Next
               <ChevronRight size={16} />
             </ToolbarButton>
-            <ToolbarButton
-              onClick={() => setFinishedState("gaveup")}
-              disabled={!started}
-              label="Give up"
-              variant="danger"
-            >
-              <Flag size={16} />
-              Give up
-            </ToolbarButton>
+            <GiveUpControl onConfirm={() => setFinishedState("gaveup")} disabled={!started} />
           </div>
         </div>
 
@@ -381,8 +394,21 @@ function QuizRunnerInner({
                   // Same click target, reachable by keyboard too — a <tr>
                   // isn't natively focusable/actionable, so tabIndex +
                   // onKeyDown are what actually make Tab+Enter/Space jump to
-                  // a word row, not just mouse/touch.
+                  // a word row, not just mouse/touch. role="button" +
+                  // aria-label (docs/64) give it an accessible name too —
+                  // without them a screen-reader user tabbing through hears
+                  // a plain table row with no indication it's actionable.
                   tabIndex={started ? 0 : undefined}
+                  role={started ? "button" : undefined}
+                  aria-label={started ? `Go to ${word.chinese}` : undefined}
+                  // The browser's own default focus-scroll (Tab-browsing)
+                  // knows nothing about the sticky bar's height, so a
+                  // Tab-focused row can land right under it — re-run the
+                  // same centering logic the currentIndex effect above uses
+                  // (docs/64).
+                  onFocus={(e) => {
+                    if (started) centerRow(e.currentTarget);
+                  }}
                   onKeyDown={(e) => {
                     if (started && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
@@ -390,7 +416,9 @@ function QuizRunnerInner({
                     }
                   }}
                   className={
-                    (started ? "cursor-pointer " : "") +
+                    (started
+                      ? "cursor-pointer touch-manipulation [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem] "
+                      : "") +
                     (isCurrent
                       ? "border-l-4 border-l-current-row bg-current-row-surface"
                       : isCorrect

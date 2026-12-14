@@ -89,3 +89,12 @@ body {
   color: var(--foreground);
   min-height: 100vh;
 }
+
+/* Tailwind's Preflight sets `a { color: inherit }`, but that doesn't cover
+   the separate :visited cascade bucket — without this, a previously-visited
+   link (e.g. a level/chapter card title) falls back to the browser's default
+   visited-link color instead of the ink/paper/seal palette (docs/61 finding,
+   merged Content/Design). */
+a:visited {
+  color: inherit;
+}

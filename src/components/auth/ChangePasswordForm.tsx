@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pillClasses } from "@/components/pill-classes";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { authClient } from "@/lib/auth/auth-client";
@@ -12,6 +12,24 @@ export function ChangePasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  // docs/62: no unsaved-changes warning existed here, unlike other data-
+  // losing flows in the app. "Dirty" just means any field has been typed
+  // into — cleared back to success (see handleSubmit) drops it again.
+  const dirty = currentPassword !== "" || newPassword !== "" || confirmPassword !== "";
+  useEffect(() => {
+    if (!dirty) return;
+    function handleBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirty]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -19,7 +37,7 @@ export function ChangePasswordForm() {
     setSuccess(false);
 
     if (newPassword !== confirmPassword) {
-      setError("New passwords don't match.");
+      setError("New passwords don’t match.");
       return;
     }
 
@@ -37,7 +55,7 @@ export function ChangePasswordForm() {
     setSubmitting(false);
 
     if (changeError) {
-      setError(changeError.message ?? "Couldn't change your password.");
+      setError(changeError.message ?? "Something went wrong. Try again.");
       return;
     }
 
@@ -58,6 +76,7 @@ export function ChangePasswordForm() {
         value={currentPassword}
         onChange={setCurrentPassword}
         autoComplete="current-password"
+        autoFocus
       />
       <PasswordField
         label="New password"
@@ -74,7 +93,11 @@ export function ChangePasswordForm() {
         minLength={8}
         autoComplete="new-password"
       />
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && (
+        <p ref={errorRef} role="alert" tabIndex={-1} className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       {success && (
         <p className="text-sm text-accent-secondary">
           Password changed. Other devices have been signed out.

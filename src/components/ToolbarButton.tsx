@@ -29,7 +29,7 @@ export function ToolbarButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className={`flex items-center gap-1.5 rounded-full border px-3 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`flex touch-manipulation items-center gap-1.5 rounded-full border px-3 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         variant === "danger"
           ? "border-border-strong text-danger hover:bg-danger/10"
           : variant === "active"

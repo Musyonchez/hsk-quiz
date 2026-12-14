@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Flag, Pause, Play, Shuffle, SkipForward } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, Shuffle, SkipForward } from "lucide-react";
 import { matchesPinyin } from "@/quiz/pinyin-match";
 import { formatDuration } from "@/quiz/format-time";
 import { buildChoices } from "@/quiz/meaning-choices";
@@ -14,6 +14,7 @@ import type { QuizWord } from "@/quiz/types";
 import { pillClasses } from "@/components/pill-classes";
 import { ToolbarButton } from "@/components/ToolbarButton";
 import { QuizResultsScreen } from "@/components/quiz/QuizResultsScreen";
+import { GiveUpControl } from "@/components/quiz/GiveUpControl";
 import { SaveWordButton } from "@/components/SaveWordButton";
 
 export type { QuizWord };
@@ -115,6 +116,12 @@ function CharacterQuizRunnerInner({
   const [paused, setPaused] = useState(false);
   const [finishedState, setFinishedState] = useState<"completed" | "gaveup" | null>(null);
   const pinyinInputRef = useRef<HTMLInputElement>(null);
+  // docs/64: only used by the english format's pickEnglish() below, to
+  // refocus a stable element after the clicked option's DOM node is
+  // removed (see ChoiceQuizRunner's identical promptRef comment) — the
+  // pinyin format already handles its own focus correctly via
+  // pinyinInputRef and is explicitly excluded from this fix.
+  const promptRef = useRef<HTMLParagraphElement>(null);
 
   const currentWord = order[currentIndex];
   const total = order.length;
@@ -131,7 +138,7 @@ function CharacterQuizRunnerInner({
       ? missedIds.size
       : [...pickedAnswers.entries()].filter(([wordId, picked]) => picked !== wordId).length;
 
-  const { secondsLeft, finished } = useQuizCountdown({
+  const { secondsLeft, finished, announcement } = useQuizCountdown({
     timed,
     started,
     paused,
@@ -216,6 +223,10 @@ function CharacterQuizRunnerInner({
       return;
     }
     goTo(nextIncompleteIndex(currentIndex, 1, new Set(updated.keys())));
+    // docs/64: the next word's option set replaces the clicked button in
+    // the DOM — refocus the persistent prompt heading instead of letting
+    // focus drop to <body>. See promptRef's own comment above.
+    promptRef.current?.focus();
   }
 
   if (finished) {
@@ -280,6 +291,14 @@ function CharacterQuizRunnerInner({
               {formatDuration(secondsLeft)}
             </span>
           )}
+          {/* Visually-hidden throttled announcement (docs/64) — see
+              QuizRunner's identical comment for why this is separate from
+              the plain visible span above. */}
+          {timed && (
+            <span aria-live="polite" aria-atomic="true" className="sr-only">
+              {announcement}
+            </span>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <ToolbarButton
               onClick={() => goTo(nextIncompleteIndex(currentIndex, -1, doneIds))}
@@ -307,15 +326,7 @@ function CharacterQuizRunnerInner({
               Next
               <ChevronRight size={16} />
             </ToolbarButton>
-            <ToolbarButton
-              onClick={() => setFinishedState("gaveup")}
-              disabled={!started}
-              label="Give up"
-              variant="danger"
-            >
-              <Flag size={16} />
-              Give up
-            </ToolbarButton>
+            <GiveUpControl onConfirm={() => setFinishedState("gaveup")} disabled={!started} />
           </div>
         </div>
 
@@ -384,9 +395,13 @@ function CharacterQuizRunnerInner({
             aria-valuemax={total}
             className="h-1 overflow-hidden rounded-full bg-surface-raised"
           >
+            {/* docs/64: animates `transform: scaleX()` on a full-width bar
+                instead of `width` (a reflow-triggering property) —
+                transform-origin left via `origin-left` keeps the bar
+                growing from the left edge like the old width-based fill. */}
             <div
-              className="h-full rounded-full bg-accent-secondary transition-[width]"
-              style={{ width: `${total > 0 ? (answeredCount / total) * 100 : 0}%` }}
+              className="h-full w-full origin-left rounded-full bg-accent-secondary transition-transform"
+              style={{ transform: `scaleX(${total > 0 ? answeredCount / total : 0})` }}
             />
           </div>
           <div className="text-center">
@@ -405,7 +420,7 @@ function CharacterQuizRunnerInner({
           <button
             type="button"
             onClick={skipCurrent}
-            className={pillClasses("secondary") + " mx-auto flex items-center gap-1.5"}
+            className={pillClasses("secondary") + " mx-auto flex items-center gap-1.5 touch-manipulation"}
           >
             <SkipForward size={16} />
             Skip
@@ -432,12 +447,24 @@ function CharacterQuizRunnerInner({
             aria-valuemax={total}
             className="h-1 overflow-hidden rounded-full bg-surface-raised"
           >
+            {/* docs/64: animates `transform: scaleX()` on a full-width bar
+                instead of `width` (a reflow-triggering property) —
+                transform-origin left via `origin-left` keeps the bar
+                growing from the left edge like the old width-based fill. */}
             <div
-              className="h-full rounded-full bg-accent-secondary transition-[width]"
-              style={{ width: `${total > 0 ? (answeredCount / total) * 100 : 0}%` }}
+              className="h-full w-full origin-left rounded-full bg-accent-secondary transition-transform"
+              style={{ transform: `scaleX(${total > 0 ? answeredCount / total : 0})` }}
             />
           </div>
-          <p className="text-center text-4xl font-bold">{currentWord.chinese}</p>
+          {/* tabIndex=-1 + ref: a stable programmatic-focus target after
+              picking an option (docs/64) — see promptRef's own comment. */}
+          <p
+            ref={promptRef}
+            tabIndex={-1}
+            className="rounded text-center text-4xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            {currentWord.chinese}
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {currentEnglishOptions.map((option) => (
               <button
@@ -445,7 +472,7 @@ function CharacterQuizRunnerInner({
                 type="button"
                 disabled={currentEnglishAnswer !== undefined}
                 onClick={() => pickEnglish(currentWord.id, option.id)}
-                className={`rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed ${
+                className={`touch-manipulation rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed ${
                   currentEnglishAnswer === option.id
                     ? "border-current-row bg-current-row-surface font-medium"
                     : currentEnglishAnswer !== undefined

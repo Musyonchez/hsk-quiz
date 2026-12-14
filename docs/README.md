@@ -29,6 +29,10 @@ drifts, that's a bug, not expected staleness.
   hardening/CI-CD/deploy/auth checklist, also imported from toolbox; every item it covers is
   already done here via 16/21/35/36/37, kept live for its still-generalizable platform-gotcha and
   PR-bot sections
+- [60-web-interface-guidelines.md](60-web-interface-guidelines.md) — Vercel's full UI/UX/
+  accessibility/performance checklist, imported verbatim from the `claude/` toolbox folder; a
+  checklist to apply/audit against for future UI work, not a description of what's already built
+  here — see docs/08 and docs/10 for that
 
 ## 2. Historical / point-in-time (accurate about *when they were written*, not necessarily today)
 
@@ -49,10 +53,13 @@ number, the more recent (and usually the more currently-accurate) the doc.
 - [46-quiz-runner-duplication-refactor.md](46-quiz-runner-duplication-refactor.md) — first dedup pass
 - [47-word-sentence-audio-plan.md](47-word-sentence-audio-plan.md) — pronunciation audio
 - [48-quiz-pre-start-progressive-reveal-plan.md](48-quiz-pre-start-progressive-reveal-plan.md) — progressive reveal
-- [49-migration-advisory-lock-fix.md](49-migration-advisory-lock-fix.md) — a specific incident + fix
 - [57-saved-words-plan.md](57-saved-words-plan.md) — bookmarking individual words, drillable via
   the existing quiz runners (v1 built; multi-list/onboarding/auto-hide still plan-only, see its
   **Later** section)
+- [59-toolbox-folder-implementation-plan.md](59-toolbox-folder-implementation-plan.md) — the
+  per-item implement/defer decision for the imported `claude/` toolbox folder (2 reference files +
+  5 skills); one Ponytail/agent-skills/Graphify follow-up each still open, see its **Follow-ups**
+  section
 
 ## 3. Audits (findings-at-a-point-in-time; check for "✅ Fixed" annotations before trusting a claim)
 
@@ -74,9 +81,20 @@ the doc itself hasn't been touched since.
   a different category split surfaced real WCAG contrast-math findings the prior splits hadn't
 - [58-audit-2026-08-20.md](58-audit-2026-08-20.md) — fifth round, docs/53 again, focused on the
   newly-shipped Saved Words feature (docs/57); 2 P1s found and fixed same-day, 19 P2-P4 still open
-  — start here for the most recent state
+- [61-audit-2026-09-13.md](61-audit-2026-09-13.md) — sixth round, first pass against docs/60's Web
+  Interface Guidelines checklist instead of a general sweep; split by UI area into four companion
+  docs ([62](62-audit-auth-account.md), [63](63-audit-landing-level-hub-learn.md),
+  [64](64-audit-quiz-runner.md), [65](65-audit-leaderboard-friends-saved-words.md)); zero High
+  findings, ~23 Medium found and fixed same-day, a handful of Low items deliberately deferred —
+  start here for the most recent state
 
 ## Archive
 
 `docs/hold/` — superseded plans and abandoned drafts, kept for historical reference. Nothing
 active depends on anything in there.
+
+- [hold/49-migration-advisory-lock-fix.md](hold/49-migration-advisory-lock-fix.md) — moved here
+  once the P1002 advisory-lock incident it documents was fully resolved (docs/35's Preview-only
+  migration gating plus clearing the stuck session); nothing outside `docs/` cites it, unlike
+  35-49's contemporaries (36-39/46-48/57), which stay live because real code comments and
+  `README.md`/`CONTRIBUTING.md` point at them by path.

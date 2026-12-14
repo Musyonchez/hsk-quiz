@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type FinishedState = "completed" | "gaveup" | null;
 
@@ -28,6 +28,21 @@ export function useQuizCountdown({
   durationSeconds: number | undefined;
 }) {
   const [secondsLeft, setSecondsLeft] = useState(durationSeconds ?? 0);
+  // Throttled aria-live announcement (docs/64) — only at these thresholds,
+  // never per-tick (that'd be far too noisy for a screen-reader user), same
+  // convention as CharacterQuizRunner's existing "Missed: N" aria-live
+  // counter. `lastAnnouncedRef` stops the same threshold firing more than
+  // once (e.g. re-renders while secondsLeft is unchanged, or pause/resume
+  // crossing it again isn't possible since ticking is paused too).
+  const [announcement, setAnnouncement] = useState("");
+  const lastAnnouncedRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!timed || !started) return;
+    if (![60, 30, 10].includes(secondsLeft) || lastAnnouncedRef.current === secondsLeft) return;
+    lastAnnouncedRef.current = secondsLeft;
+    setAnnouncement(`${secondsLeft} seconds left`);
+  }, [timed, started, secondsLeft]);
 
   useEffect(() => {
     if (!timed || !started || finishedState !== null || secondsLeft === 0 || paused) return;
@@ -58,5 +73,5 @@ export function useQuizCountdown({
   const finished: FinishedState | "timeup" =
     finishedState ?? (timed && started && secondsLeft === 0 ? "timeup" : null);
 
-  return { secondsLeft, finished };
+  return { secondsLeft, finished, announcement };
 }

@@ -1,7 +1,7 @@
 // A minimal Postgres-backed key/value store, passed to better-auth as
 // `secondaryStorage` (docs/36). better-auth's own `rateLimit.storage` option
 // only accepts "memory" or "secondary-storage" in the installed version
-// (1.6.27) — there's no built-in "database" option, despite that being what
+// (1.7.30) — there's no built-in "database" option, despite that being what
 // betterauth.com's docs describe (docs drift vs. the actual installed
 // version — see AGENTS.md's warning about breaking changes vs. training
 // data). "memory" would silently stop working across Vercel's serverless
@@ -19,6 +19,16 @@ export const rateLimitStorage: SecondaryStorage = {
       await prisma.rateLimit.delete({ where: { key } }).catch(() => {});
       return null;
     }
+    return row.value;
+  },
+  // Required by better-auth 1.7. A single DELETE ... RETURNING is atomic, so
+  // two concurrent callers can never both receive the same value.
+  async getAndDelete(key) {
+    const rows = await prisma.$queryRaw<{ value: string; expiresAt: Date | null }[]>`
+      DELETE FROM "RateLimit" WHERE "key" = ${key} RETURNING "value", "expiresAt"
+    `;
+    const row = rows[0];
+    if (!row || (row.expiresAt && row.expiresAt < new Date())) return null;
     return row.value;
   },
   async set(key, value, ttl) {

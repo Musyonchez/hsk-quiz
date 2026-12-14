@@ -1,10 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { Layers } from "lucide-react";
 import { requireSession } from "@/lib/auth/require-session";
-import { getCombinedWordCount, getLevelWithChapters } from "@/lib/queries";
+import { getCombinedWordCount, getLevelName, getLevelWithChapters } from "@/lib/queries";
 import { isLevelSlug } from "@/lib/hsk-level";
 import { QuizLinkCard } from "@/components/quiz/QuizLinkCard";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ level: string }>;
+}): Promise<Metadata> {
+  const { level: levelSlug } = await params;
+  if (!isLevelSlug(levelSlug)) return {};
+  const level = await getLevelName(levelSlug);
+  if (!level) return {};
+  return { title: `${level.name} — Level Hub` };
+}
 
 export default async function LevelHubPage({
   params,
@@ -22,7 +35,7 @@ export default async function LevelHubPage({
   if (!level) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <main id="main-content" className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-12 sm:px-6">
       <div>
         <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
           ← Home
@@ -49,7 +62,7 @@ export default async function LevelHubPage({
             </span>
             <h2 className="mt-1 font-semibold">{chapter.title}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {chapter._count.words} words
+              {chapter._count.words.toLocaleString()} words
             </p>
           </Link>
         ))}

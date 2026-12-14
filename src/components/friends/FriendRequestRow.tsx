@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserBadge } from "./UserBadge";
 import { pillClasses } from "@/components/pill-classes";
+import { useToast } from "@/components/toast/ToastProvider";
 
 export function FriendRequestRow({
   requestId,
@@ -13,6 +14,7 @@ export function FriendRequestRow({
   displayName: string;
 }) {
   const router = useRouter();
+  const { show } = useToast();
   const [submitting, setSubmitting] = useState<"accept" | "ignore" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +39,15 @@ export function FriendRequestRow({
       return;
     }
 
+    // docs/65 finding 2 — route success feedback through the app's toast
+    // instead of a silent router.refresh(), so a screen-reader user gets
+    // some confirmation the action actually happened.
+    show({
+      message:
+        action === "accept"
+          ? `You and ${displayName} are now friends.`
+          : `Ignored ${displayName}'s request.`,
+    });
     router.refresh();
   }
 
@@ -51,7 +62,7 @@ export function FriendRequestRow({
             disabled={submitting !== null}
             className={pillClasses("primary", submitting !== null, "sm")}
           >
-            Accept
+            {submitting === "accept" ? "Accepting…" : "Accept"}
           </button>
           <button
             type="button"
@@ -59,10 +70,14 @@ export function FriendRequestRow({
             disabled={submitting !== null}
             className={pillClasses("secondary", submitting !== null, "sm")}
           >
-            Ignore
+            {submitting === "ignore" ? "Ignoring…" : "Ignore"}
           </button>
         </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );

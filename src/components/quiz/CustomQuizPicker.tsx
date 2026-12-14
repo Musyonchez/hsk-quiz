@@ -315,17 +315,17 @@ function Checkbox({
         disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer"
       }`}
     >
-      <span className="relative inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center">
+      <span className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center">
         <input
           type="checkbox"
           checked={checked}
           disabled={disabled}
           onChange={onChange}
-          className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          className="peer absolute inset-0 h-full w-full cursor-pointer touch-manipulation opacity-0 disabled:cursor-not-allowed"
         />
         <span
           aria-hidden
-          className={`flex h-4.5 w-4.5 items-center justify-center rounded border transition-colors ${
+          className={`flex h-6 w-6 items-center justify-center rounded border transition-colors ${
             checked ? "border-success bg-success" : "border-border-strong bg-transparent"
           } peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface`}
         >
